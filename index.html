@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>App video uploader</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1b1412);--ink:light-dark(#1c1210,#fbf1ed);--soft:light-dark(#6a5852,#c3aea6);--line:light-dark(#e6d9d4,#43342f);--panel:light-dark(#fdf1ec,#281d1a);--red:#d5210b}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Segoe UI",sans-serif}
+h1,h2,h3,p{margin:0}h1,h2{line-height:1.1;font-weight:800;overflow-wrap:anywhere}
+.wrap{max-width:1160px;margin:auto;padding-inline:clamp(16px,4vw,36px)}
+button,input,select,textarea{font:inherit;color:inherit}
+button,.btn{min-height:44px;padding:0 16px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);font-weight:600;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}.dark{background:var(--ink);color:var(--bg);border-color:var(--ink)}.red{background:var(--red);border-color:var(--red);color:#fff}
+:focus-visible{outline:3px solid #2f6bff;outline-offset:2px}
+input:not([type=checkbox]),select,textarea{width:100%;min-height:44px;padding:9px 12px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);margin-top:4px;font-weight:400}
+label{display:block;font-weight:600;margin-bottom:14px}label.c{display:flex;gap:10px;align-items:center;font-weight:400}label.c input{width:20px;height:20px}
+.top{background:#ff5a36;color:#1c1210;padding-block:24px}.top .wrap{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}
+.top h1{font-size:clamp(28px,4vw,42px)}.top button{background:#1c1210;color:#fff;border-color:#1c1210}.top .l{background:none;color:#1c1210}
+.bar{display:grid;grid-template-columns:2fr 1fr 1fr auto auto;gap:10px;margin:24px 0;align-items:end}.bar label{margin:0;font-size:14px}
+.day{font-size:19px;border-bottom:2px solid var(--ink);padding-bottom:6px;margin:28px 0 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:20px}
+.card{background:var(--panel);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}.pic{aspect-ratio:16/9;background:#1c1210;position:relative;border:0;border-radius:0;padding:0;width:100%}
+.pic img{width:100%;height:100%;object-fit:contain;position:absolute;inset:0}.tag{position:absolute;left:8px;top:8px;background:#ffd23f;color:#1c1210;font-size:13px;font-weight:700;padding:3px 9px;border-radius:5px}.tag.ok{background:#bff0d8}
+.card div{padding:14px;display:flex;flex-direction:column;gap:8px;flex:1}.card h3{font-size:17px;line-height:1.25;overflow-wrap:anywhere}.card .red{margin-top:auto}.m{color:var(--soft);font-size:14px;overflow-wrap:anywhere}
+.empty,.set{background:var(--panel);border-radius:14px;padding:clamp(24px,5vw,48px);margin:28px auto;max-width:640px}.empty{text-align:center}.set h2{margin-bottom:14px}
+dialog{border:0;border-radius:16px;background:var(--bg);color:var(--ink);padding:24px;width:min(860px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}#small{width:min(480px,calc(100vw - 24px))}dialog::backdrop{background:#1c1210b8}
+dialog h2{margin:0 48px 18px 0;font-size:28px}.x{position:absolute;right:12px;top:12px;width:44px;padding:0;border:0;font-size:26px}
+.two{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:24px}video{width:100%;max-height:60vh;background:#000;border-radius:10px;display:block}
+.big{width:100%;min-height:56px;font-size:18px}#t{font-size:19px;font-weight:700}progress{width:100%;height:12px;accent-color:var(--red)}
+.say{margin:10px 0;font-size:15px}.say.bad{color:light-dark(#b3220a,#ff9a83);font-weight:600}
+@media(max-width:760px){.bar{grid-template-columns:1fr 1fr}.bar label:first-child{grid-column:1/-1}.two{grid-template-columns:minmax(0,1fr)}video{max-height:36vh}}
+</style></head><body>
+<header class="top"><div class="wrap"><h1>App video uploader</h1><span><button class="l" id="invite" hidden>Add designer</button> <button id="sign" hidden>Sign in with Google</button></span></div></header>
+<main class="wrap" id="main"></main>
+<dialog id="yt"><button class="x" data-x aria-label="Close">×</button><h2>Upload to YouTube</h2><div class="two"><div><video id="v" controls playsinline></video><p class="say m" id="vs" role="status"></p></div>
+<form id="f"><label>Headline<input id="t" maxlength="100" required></label><label>Description<textarea id="d" rows="8" maxlength="5000"></textarea></label>
+<label>Who can see it<select id="p"><option value="unlisted">Unlisted: people with the link, and ads</option><option value="public">Public: everyone</option></select></label>
+<label class="c"><input type="checkbox" id="ai">This video shows realistic AI-made people or scenes</label>
+<progress id="pr" max="1" value="0" hidden></progress><p class="say" id="s" role="status"></p><button class="red big" id="go">Upload to YouTube</button></form></div></dialog>
+<dialog id="small"><button class="x" data-x aria-label="Close">×</button><form id="sf"></form></dialog>
+<script>{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const DRIVE='https://www.googleapis.com/auth/drive',YT='https://www.googleapis.com/auth/youtube.upload',KEY='avu1';
+// Text written for the first videos. Used when a file with this name is added.
+const READY={
+'ad26_phonecall_onecall':['One Phone Call Cost Me $400',"He said he was from the bank. He sounded real. One shared code later, the money was gone.\n\nPhone Call helps you check who is calling before you answer:\n- See the caller's name on the incoming call screen\n- Spot unknown and unwanted callers\n- Block a number in one tap after the call\n\n#CallerID #SpamCalls #CallBlocker"],
+'ad25_phone_numbers_everywhere':['I Called 4 Wrong People to Find 1 Number',"The delivery guy called, you didn't save the number, and now your call log is just numbers.\n\nSee who called and find them fast:\n- Caller's name on screen, even for unsaved numbers\n- Search your calls by name\n- Call back in one tap\n\n#CallerID #WhoCalledMe #PhoneApp"],
+'ad27_phonecall_newyear':['My New Year Gift Tip for Everyone I Love',"Unknown numbers, missed calls and contacts you can never find? Start the New Year with cleaner calls.\n\nWith Phone Call you can:\n- See the caller's name, even for unsaved numbers\n- Block spam callers in one tap\n- Reply, set a reminder or save a number right after a call\n- Check your full call history with time and duration\n\n#CallerID #NewYear #CallBlocker"]};
+let cfg={},tok={},apps=[],vids=[],F={app:'',st:'wait',day:''},cur=null,busy=false;
+try{cfg=JSON.parse(localStorage[KEY]||'{}')}catch{}
+if(!cfg.cid)cfg.cid='680638533949-djtvioappoaf7qobumtfemcq5f0lf5gs.apps.googleusercontent.com';
+{const h=new URLSearchParams(location.hash.slice(1));if(h.get('c')){cfg={cid:h.get('c'),root:h.get('f')||''};store();history.replaceState(null,'',location.pathname)}}
+function store(){try{localStorage[KEY]=JSON.stringify(cfg)}catch{}}
+const pad=n=>String(n).padStart(2,'0'),today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const nice=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'long',year:'numeric'})};
+const PK=/^[a-z]\w*(\.[a-z]\w*)+$/i;
+
+/* Google sign-in: call from a click */
+function login(scope){return new Promise((ok,no)=>{if(tok[scope]?.end>Date.now()+120000)return ok(tok[scope].t);if(!window.google?.accounts)return no(new Error('Google sign-in did not load. Check your connection and reload.'));
+ google.accounts.oauth2.initTokenClient({client_id:cfg.cid,scope,include_granted_scopes:false,callback:r=>{if(r.error)return no(new Error('Google sign-in was not completed.'));if(!google.accounts.oauth2.hasGrantedAllScopes(r,scope))return no(new Error('Please tick the permission box on the Google screen, then try again.'));tok[scope]={t:r.access_token,end:Date.now()+r.expires_in*1000};ok(r.access_token)},error_callback:()=>no(new Error('The Google window was closed or blocked. Allow pop-ups and try again.'))}).requestAccessToken()})}
+async function fail(r){let m='';try{m=(await r.json()).error}catch{}const w=m?.errors?.[0]?.reason||'';
+ if(r.status===401){tok={};return new Error('Your sign-in has expired. Click Sign in with Google.')}
+ return new Error({quotaExceeded:'YouTube’s daily upload limit for this project is used up. Try again tomorrow.',uploadLimitExceeded:'Your channel has reached YouTube’s upload limit for now. Try again later.',youtubeSignupRequired:'This Google account has no YouTube channel. Choose the right account or create the channel first.',accessNotConfigured:'An API is not switched on in Google Cloud. Enable YouTube Data API v3 and Google Drive API.',storageQuotaExceeded:'Google Drive is full.'}[w]||m?.message||'Google returned an error ('+r.status+').')}
+async function g(path,o={}){const r=await fetch('https://www.googleapis.com/'+path,{...o,headers:{Authorization:'Bearer '+tok[DRIVE]?.t,...(o.body?{'Content-Type':'application/json'}:{})}});if(!r.ok)throw await fail(r);return r}
+async function all(q){const out=[];let n='';do{const j=await(await g('drive/v3/files?'+new URLSearchParams({q,pageSize:1000,fields:'nextPageToken,files(id,name,mimeType,size,parents,description,thumbnailLink,createdTime)',supportsAllDrives:true,includeItemsFromAllDrives:true,...(n?{pageToken:n}:{})}))).json();out.push(...j.files);n=j.nextPageToken}while(n);return out}
+async function send(url,token,meta,blob,type,tick){const r=await fetch(url,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':type,'X-Upload-Content-Length':blob.size},body:JSON.stringify(meta)});if(!r.ok)throw await fail(r);const to=r.headers.get('Location');if(!to)throw new Error('Google did not open the upload. Try again.');
+ return new Promise((ok,no)=>{const x=new XMLHttpRequest;x.open('PUT',to);x.setRequestHeader('Content-Type',type);x.upload.onprogress=e=>tick(e.loaded/blob.size);x.onload=()=>{if(x.status<300)ok(JSON.parse(x.responseText));else fail(new Response(x.responseText,{status:x.status})).then(no)};x.onerror=()=>no(new Error('The connection was lost during the upload. Check YouTube before you try again.'));x.send(blob)})}
+
+/* data: each app is a Drive folder, each video keeps its text in the file description */
+const info=f=>{let i={};try{i=JSON.parse(f.description||'{}')}catch{}return{...f,date:/^\d{4}-\d\d-\d\d$/.test(i.date)?i.date:f.createdTime.slice(0,10),t:i.t||'',d:i.d||'',yt:i.yt||'',app:f.parents?.[0]}};
+const put=(v,ch)=>{Object.assign(v,ch);return g('drive/v3/files/'+v.id+'?supportsAllDrives=true',{method:'PATCH',body:JSON.stringify({description:JSON.stringify({date:v.date,t:v.t,d:v.d,yt:v.yt})})})};
+async function load(){if(!cfg.root){cfg.root=(await(await g('drive/v3/files',{method:'POST',body:JSON.stringify({name:'App videos',mimeType:'application/vnd.google-apps.folder'})})).json()).id;store()}
+ apps=(await all(`'${cfg.root}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false`)).sort((a,b)=>a.name.localeCompare(b.name));vids=[];
+ for(let i=0;i<apps.length;i+=20)vids.push(...(await all(`(${apps.slice(i,i+20).map(a=>`'${a.id}' in parents`).join(' or ')}) and mimeType contains 'video/' and trashed=false`)).map(info));draw()}
+const appOf=v=>apps.find(a=>a.id===v.app);
+function draw(){const m=$('main'),on=!!tok[DRIVE];$('sign').hidden=!cfg.cid||on;$('invite').hidden=!on;
+ if(!cfg.cid){m.innerHTML=`<form class="set" id="setup"><h2>Connect your Google project</h2><p style="margin-bottom:16px">Follow Setup guide.txt, then paste your Client ID. You do this only once.</p><label>Client ID<input id="cid" required placeholder="1234-abc.apps.googleusercontent.com"></label><p class="say bad" id="se"></p><button class="dark">Save</button></form>`;$('setup').onsubmit=e=>{e.preventDefault();const c=$('cid').value.trim();if(!/^[\w-]+\.apps\.googleusercontent\.com$/.test(c))return $('se').textContent='The Client ID ends with .apps.googleusercontent.com';cfg={cid:c,root:''};store();draw()};return}
+ if(!on){m.innerHTML='<div class="empty"><h2>Sign in to see your videos</h2><p class="say">Your videos are kept in your Google Drive in original quality.</p></div>';return}
+ const l=vids.filter(v=>(!F.app||v.app===F.app)&&(F.st==='all'||(F.st==='done')===!!v.yt)&&(!F.day||v.date===F.day)).sort((a,b)=>b.date.localeCompare(a.date)||b.createdTime.localeCompare(a.createdTime)),days={};l.forEach(v=>(days[v.date]??=[]).push(v));
+ const cnt=id=>vids.filter(v=>!v.yt&&(!id||v.app===id)).length,o=(v,t,s)=>`<option value="${esc(v)}"${v===s?' selected':''}>${esc(t)}</option>`;
+ m.innerHTML=`<div class="bar"><label>App<select id="fa">${o('','All apps ('+cnt()+' waiting)',F.app)}${apps.map(a=>o(a.id,a.name+' ('+cnt(a.id)+' waiting)',F.app)).join('')}</select></label><label>YouTube<select id="fs">${o('wait','Not on YouTube',F.st)}${o('done','On YouTube',F.st)}${o('all','All videos',F.st)}</select></label><label>Date<input type="date" id="fd" value="${esc(F.day)}"></label><button id="na">Add app</button><button class="dark" id="nv">Add videos</button></div>`+
+ (l.length?Object.entries(days).map(([d,vs])=>`<h2 class="day">${esc(nice(d))}</h2><div class="grid">${vs.map(v=>`<article class="card"><button class="pic" data-o="${esc(v.id)}" aria-label="Open ${esc(v.t||v.name)}">${v.thumbnailLink?`<img src="${esc(v.thumbnailLink)}" referrerpolicy="no-referrer" alt="" onerror="this.remove()">`:''}<span class="tag${v.yt?' ok':''}">${v.yt?'On YouTube':'Not on YouTube'}</span></button><div><h3>${esc(v.t||v.name)}</h3><p class="m">${esc(appOf(v)?.name)}<br>${esc(v.name)}</p>${v.yt?`<a class="m" href="https://youtu.be/${encodeURIComponent(v.yt)}" target="_blank" rel="noopener">Watch on YouTube</a>`:`<button class="red" data-o="${esc(v.id)}">Upload to YouTube</button>`}</div></article>`).join('')}</div>`).join(''):`<div class="empty"><h2>${apps.length?'No videos here':'Add your first app'}</h2><p class="say">${apps.length?'Change the filters, or add a video.':'Then add its videos.'}</p></div>`);
+ $('fa').onchange=e=>{F.app=e.target.value;draw()};$('fs').onchange=e=>{F.st=e.target.value;draw()};$('fd').onchange=e=>{F.day=e.target.value;draw()};$('na').onclick=newApp;$('nv').onclick=newVids;m.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>openV(b.dataset.o))}
+
+/* small forms */
+function ask(html,fn){$('sf').innerHTML=html+'<p class="say bad" id="e" role="alert"></p>';$('small').showModal();$('sf').onsubmit=async e=>{e.preventDefault();const b=$('sf').querySelector('button');b.disabled=true;$('e').textContent='';try{if(await fn()!==false)$('small').close()}catch(x){$('e').textContent=x.message}b.disabled=false}}
+const newApp=()=>ask('<h2>Add app</h2><label>App package name<input id="an" required placeholder="com.example.app"></label><button class="dark">Save app</button>',async()=>{const n=$('an').value.trim();if(apps.some(a=>a.name.toLowerCase()===n.toLowerCase()))throw new Error('This app is already in the list.');const f=await(await g('drive/v3/files?supportsAllDrives=true',{method:'POST',body:JSON.stringify({name:n,mimeType:'application/vnd.google-apps.folder',parents:[cfg.root]})})).json();apps.push(f);F.app=f.id;draw()});
+async function whole(f){if(!/\.(mp4|mov)$/i.test(f.name))return true;let p=0,n=0;while(p+8<=f.size&&n++<500){const d=new DataView(await f.slice(p,p+16).arrayBuffer());let z=d.getUint32(0);if(z===1&&d.byteLength>=16)z=Number(d.getBigUint64(8));if(!z||z<8)return true;if(p+z>f.size)return false;p+=z}return true}
+function newVids(){if(!apps.length)return newApp();ask(`<h2>Add videos</h2><label>App<select id="va">${apps.map(a=>`<option value="${esc(a.id)}"${a.id===F.app?' selected':''}>${esc(a.name)}</option>`).join('')}</select></label><label>Date<input type="date" id="vd" value="${today()}" required></label><label>Videos<input type="file" id="vf" accept="video/*" multiple required></label><progress id="vp" max="1" value="0" hidden></progress><p class="say" id="vm"></p><button class="dark">Save videos</button>`,async()=>{const a=$('va').value,date=$('vd').value,bad=[];busy=true;$('vp').hidden=false;
+ try{for(const f of[...$('vf').files]){$('vm').textContent='Saving '+f.name;if(!await whole(f)){bad.push(f.name);continue}const k=Object.keys(READY).find(k=>f.name.includes(k)),pkg=apps.find(x=>x.id===a).name,[t,d]=READY[k]||['',''];const type=f.type||'video/mp4';
+  const r=await send('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true&fields=id,name,mimeType,size,parents,description,thumbnailLink,createdTime',tok[DRIVE].t,{name:f.name,parents:[a],mimeType:type,description:JSON.stringify({date,t,d:d&&d+(PK.test(pkg)?'\n\nGet it on Google Play:\nhttps://play.google.com/store/apps/details?id='+pkg:''),yt:''})},f,type,x=>$('vp').value=x);vids.push(info(r));draw()}}finally{busy=false}
+ if(bad.length){$('vm').textContent='';throw new Error(bad.join(', ')+': this file is incomplete, so the end is missing. Export it again.')}})}
+$('invite').onclick=()=>ask('<h2>Add designer</h2><p style="margin-bottom:14px">They can add videos. They can’t upload to your YouTube channel. Also add this email as a test user in Google Cloud.</p><label>Gmail address<input type="email" id="de" required></label><button class="dark">Give access</button><p id="dl" class="say"></p>',async()=>{await g('drive/v3/files/'+cfg.root+'/permissions?sendNotificationEmail=false&supportsAllDrives=true',{method:'POST',body:JSON.stringify({type:'user',role:'writer',emailAddress:$('de').value.trim()})});$('dl').innerHTML='Access given. Send them this link:<input readonly id="lk">';$('lk').value=location.origin+location.pathname+'#'+new URLSearchParams({c:cfg.cid,f:cfg.root});$('lk').select();return false});
+
+/* YouTube */
+function openV(id){const v=vids.find(x=>x.id===id);if(!v)return;const me=cur={v,blob:null};$('t').value=v.t||v.name.replace(/\.[^.]+$/,'');$('d').value=v.d||(PK.test(appOf(v)?.name)?'Get it on Google Play:\nhttps://play.google.com/store/apps/details?id='+appOf(v).name:'');say('');$('pr').hidden=true;$('go').hidden=!!v.yt;$('go').disabled=false;$('vs').textContent='Loading the original video…';$('yt').showModal();
+ me.get=g('drive/v3/files/'+id+'?alt=media&supportsAllDrives=true').then(r=>r.blob()).then(b=>{if(v.size&&b.size!==+v.size)throw new Error('The video did not load completely. Close this and try again.');me.blob=b;if(cur===me){me.u=URL.createObjectURL(b);$('v').src=me.u;$('vs').textContent=''}return b});me.get.catch(e=>{if(cur===me)$('vs').textContent=e.message})}
+const say=(m,bad)=>{$('s').textContent=m;$('s').className='say'+(bad?' bad':'')};
+$('yt').addEventListener('close',()=>{$('v').pause();$('v').removeAttribute('src');$('v').load();if(cur?.u)URL.revokeObjectURL(cur.u);cur=null});
+$('yt').addEventListener('cancel',e=>{if(busy)e.preventDefault()});
+$('f').onsubmit=async e=>{e.preventDefault();if(busy||!cur)return;const{v,get}=cur,t=$('t').value.trim(),d=$('d').value.trim(),want=$('p').value;if(/[<>]/.test(t+d))return say('YouTube does not allow < or > in the text.',1);
+ busy=true;$('go').disabled=true;try{const key=await login(YT);say('Getting the video…');const b=await get;$('pr').hidden=false;$('pr').value=0;
+  const r=await send('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status',key,{snippet:{title:t,description:d,categoryId:'28'},status:{privacyStatus:want,selfDeclaredMadeForKids:false,containsSyntheticMedia:$('ai').checked}},b,v.mimeType,x=>{$('pr').value=x;say(x<1?`Uploading to YouTube: ${Math.round(x*100)}%`:'YouTube is finishing the upload…')});
+  $('go').hidden=true;$('s').className='say';$('s').innerHTML=`Uploaded. <a href="https://youtu.be/${encodeURIComponent(r.id)}" target="_blank" rel="noopener">Open it on YouTube</a>`+(r.status?.privacyStatus==='private'&&want!=='private'?'<br><b>YouTube set it to Private.</b> Your Google project needs YouTube’s audit before videos can be Unlisted or Public.':'');
+  await put(v,{t,d,yt:r.id}).catch(x=>{$('s').append(' It could not be marked here: '+x.message)});draw()
+ }catch(x){say(x.message,1);$('go').disabled=false}busy=false};
+document.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{if(!busy)b.closest('dialog').close()});$('small').addEventListener('cancel',e=>{if(busy)e.preventDefault()});
+$('sign').onclick=async()=>{try{await login(DRIVE);$('main').innerHTML='<div class="empty"><p>Opening your videos…</p></div>';$('sign').hidden=true;await load()}catch(e){draw();const p=document.createElement('p');p.className='say bad';p.textContent=e.message;$('main').prepend(p)}};
+addEventListener('beforeunload',e=>{if(busy)e.preventDefault()});draw();
+}</script><script src="https://accounts.google.com/gsi/client" async></script></body></html>
